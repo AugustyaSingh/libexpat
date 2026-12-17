@@ -45,6 +45,7 @@
 
 #include "expat_config.h"
 
+#include <assert.h>
 #include <inttypes.h> // PRIu64
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,6 +62,7 @@
 #include "xmlfile.h"
 #include "xmltchar.h"
 #include "filemap.h"
+#include "userdata.h"
 
 /* Function "read": */
 #if defined(_MSC_VER)
@@ -174,16 +176,38 @@ resolveSystemId(const XML_Char *base, const XML_Char *systemId,
   return *toFree;
 }
 
+static void
+nopXmlDecl(void *userData, const XML_Char *version, const XML_Char *encoding,
+           int standalone) {
+  UNUSED_P(userData);
+  UNUSED_P(version);
+  UNUSED_P(encoding);
+  UNUSED_P(standalone);
+}
+
+static void
+resetSubParserHandlersForCopyMode(XML_Parser subParser,
+                                  bool isParameterEntity) {
+  XML_SetXmlDeclHandler(subParser, nopXmlDecl);
+  if (isParameterEntity) {
+    XML_SetDefaultHandler(subParser, NULL);
+  }
+}
+
 static int
 externalEntityRefFilemap(XML_Parser parser, const XML_Char *context,
                          const XML_Char *base, const XML_Char *systemId,
                          const XML_Char *publicId) {
+  XmlwfUserData *const userData = XML_GetUserData(parser);
+  assert(userData != NULL);
   int result = XML_STATUS_OK;
   XML_Char *s;
   const XML_Char *filename;
   XML_Parser entParser = XML_ExternalEntityParserCreate(parser, context, NULL);
   if (entParser == NULL)
     return XML_STATUS_ERROR;
+  if (userData->outputType == 'c')
+    resetSubParserHandlersForCopyMode(entParser, context == NULL);
   xmlwf_error filemapRes;
   PROCESS_ARGS args;
   UNUSED_P(publicId);
@@ -269,12 +293,16 @@ static int
 externalEntityRefStream(XML_Parser parser, const XML_Char *context,
                         const XML_Char *base, const XML_Char *systemId,
                         const XML_Char *publicId) {
+  XmlwfUserData *const userData = XML_GetUserData(parser);
+  assert(userData != NULL);
   XML_Char *s;
   const XML_Char *filename;
   int ret;
   XML_Parser entParser = XML_ExternalEntityParserCreate(parser, context, 0);
   if (entParser == NULL)
     return XML_STATUS_ERROR;
+  if (userData->outputType == 'c')
+    resetSubParserHandlersForCopyMode(entParser, context == NULL);
   UNUSED_P(publicId);
   filename = resolveSystemId(base, systemId, &s);
   XML_SetBase(entParser, filename);
