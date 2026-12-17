@@ -117,6 +117,7 @@ typedef struct NotationList {
 } NotationList;
 
 typedef struct xmlwfUserData {
+  const int outputType;
   int fd;
   FILE *fp;
   NotationList *notationListHead;
@@ -1249,7 +1250,7 @@ tmain(int argc, XML_Char **argv) {
     i--;
   }
 
-  XmlwfUserData userData = {-1, NULL, NULL, NULL};
+  XmlwfUserData userData = {outputType, -1, NULL, NULL, NULL};
 
   for (; i < argc; i++) {
     XML_Char *outName = 0;
